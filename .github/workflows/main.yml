@@ -1,1 +1,34 @@
-
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          dkp-pacman -Sy --noconfirm --needed switch-dev switch-curl switch-zlib switch-zziplib switch-mbedtls
+          git clone https://github.com/switchbrew/libnx.git /tmp/libnx
+          git -C /tmp/libnx checkout 846b36ed
+          make -C /tmp/libnx -j$(nproc) install
+          mkdir -p lib
+          git clone https://github.com/Atmosphere-NX/Atmosphere-libs.git lib/Atmosphere-libs
+          git -C lib/Atmosphere-libs checkout 6a7cd000
+      - name: Build module
+        run: make -C bt_balance -j$(nproc) nx_release
+      - name: Build overlay
+        run: make -C overlay -j$(nproc)
+      - name: Assemble SD card folder
+        run: |
+          C=sd/atmosphere/contents/010000000000BA1A
+          mkdir -p $C/flags sd/switch/.overlays
+          cp "$(find bt_balance -name bt_balance.nsp | head -1)" $C/exefs.nsp
+          touch $C/flags/boot2.flag
+          cp bt_balance/toolbox.json $C/
+          cp overlay/bt-balance.ovl sd/switch/.overlays/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bt-balance-sdcard
+          path: sd/
+          include-hidden-files: true
