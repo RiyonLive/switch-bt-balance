@@ -28,6 +28,11 @@ jobs:
           cp bt_balance/toolbox.json $C/
           cp overlay/bt-balance.ovl sd/switch/.overlays/
       - uses: actions/upload-artifact@v4
+              - name: Unpack
+        run: |
+          apt-get update && apt-get install -y unzip
+          unzip -oq switch-bt-balance.zip
+          cp -r switch-bt-balance/. .
         with:
           name: bt-balance-sdcard
           path: sd/
